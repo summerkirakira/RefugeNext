@@ -1,7 +1,7 @@
-import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:excel/excel.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:open_file/open_file.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:refuge_next/src/datasource/models/hangar.dart';
 import 'package:intl/intl.dart';
 import 'package:refuge_next/src/funcs/toast.dart';
@@ -9,9 +9,33 @@ import 'package:refuge_next/src/repo/translation.dart';
 
 import '../../repo/ship_alias.dart';
 
+Future<void> _saveWorkbook(String title, Excel Function() buildWorkbook) async {
+  try {
+    final bytes = buildWorkbook().encode();
+    if (bytes == null || bytes.isEmpty) {
+      throw StateError('未能生成 Excel 文件');
+    }
 
+    final date = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final destination = await FilePicker.saveFile(
+      dialogTitle: '保存$title',
+      fileName: '${title}_$date.xlsx',
+      type: FileType.custom,
+      allowedExtensions: const ['xlsx'],
+      bytes: Uint8List.fromList(bytes),
+    );
+    if (destination != null) {
+      showToast(message: '$title已保存');
+    }
+  } catch (error) {
+    showAlert(message: '导出$title失败：$error');
+  }
+}
 
-Future<void> generateUpgradeHangarExcelTable(List<HangarItem> hangarItems, String userName) async {
+Future<void> generateUpgradeHangarExcelTable(List<HangarItem> hangarItems, String userName) =>
+    _saveWorkbook('CCU清单', () => _buildCcuWorkbook(hangarItems, userName));
+
+Excel _buildCcuWorkbook(List<HangarItem> hangarItems, String userName) {
   var excel = Excel.createExcel();
   Sheet sheet = excel['Sheet1'];
   sheet.merge(CellIndex.indexByString('A1'), CellIndex.indexByString('Q1'));
@@ -63,30 +87,15 @@ Future<void> generateUpgradeHangarExcelTable(List<HangarItem> hangarItems, Strin
 
   writeUpgradeInfoByHangarItems(sheet, hangarItems, rowIndex, colIndex, dataStyle);
 
-
-  // 保存 Excel 文件
-  try {
-    List<int>? bytes = excel.encode();
-    if (bytes != null) {
-      Directory? appDocDir = await getApplicationDocumentsDirectory();
-      String filePath = '${appDocDir.path}/Hangar_Report.xlsx';
-      File(filePath)
-        ..createSync(recursive: true)
-        ..writeAsBytesSync(bytes);
-      showToast(message: '机库导出成功！文件被保存到: $filePath');
-
-      // Open the file based on the platform
-      await _openFile(filePath);
-
-    }
-  } catch (e) {
-    showAlert(message: '导出机库失败: $e');
-  }
+  return excel;
 }
 
 
 
-Future<void> generateGeneralExcelTable(List<HangarItem> hangarItems, String userName) async {
+Future<void> generateGeneralExcelTable(List<HangarItem> hangarItems, String userName) =>
+    _saveWorkbook('完整机库', () => _buildHangarWorkbook(hangarItems, userName));
+
+Excel _buildHangarWorkbook(List<HangarItem> hangarItems, String userName) {
   var excel = Excel.createExcel();
   Sheet sheet = excel['Sheet1'];
   sheet.merge(CellIndex.indexByString('A1'), CellIndex.indexByString('P1'));
@@ -136,25 +145,7 @@ Future<void> generateGeneralExcelTable(List<HangarItem> hangarItems, String user
 
   writeHangarInfoByHangarItems(sheet, hangarItems, rowIndex, colIndex, dataStyle);
 
-
-  // 保存 Excel 文件
-  try {
-    List<int>? bytes = excel.encode();
-    if (bytes != null) {
-      Directory? appDocDir = await getApplicationDocumentsDirectory();
-      String filePath = '${appDocDir.path}/Hangar_Report.xlsx';
-      File(filePath)
-        ..createSync(recursive: true)
-        ..writeAsBytesSync(bytes);
-      showToast(message: '机库导出成功！文件被保存到: $filePath');
-
-      // Open the file based on the platform
-      await _openFile(filePath);
-
-    }
-  } catch (e) {
-    showAlert(message: '导出机库失败: $e');
-  }
+  return excel;
 }
 
 
@@ -183,7 +174,7 @@ void writeHangarInfoByHangarItems(Sheet sheet, List<HangarItem> hangarItems, int
     sheet.updateCell(CellIndex.indexByColumnRow(rowIndex: currentRowIndex, columnIndex: currentColIndex++), BoolCellValue(hangarItem.isUpgrade), cellStyle: dataStyle);
 
 
-    sheet.updateCell(CellIndex.indexByColumnRow(rowIndex: currentRowIndex, columnIndex: currentColIndex++), TextCellValue(hangarItem.chineseAlsoContains!.split("#").join(",")), cellStyle: dataStyle);
+    sheet.updateCell(CellIndex.indexByColumnRow(rowIndex: currentRowIndex, columnIndex: currentColIndex++), TextCellValue((hangarItem.chineseAlsoContains ?? hangarItem.alsoContains).split("#").join(",")), cellStyle: dataStyle);
     sheet.updateCell(CellIndex.indexByColumnRow(rowIndex: currentRowIndex, columnIndex: currentColIndex++), IntCellValue(hangarItem.price ~/ 100), cellStyle: dataStyle);
     sheet.updateCell(CellIndex.indexByColumnRow(rowIndex: currentRowIndex, columnIndex: currentColIndex++), IntCellValue(hangarItem.currentPrice ~/ 100), cellStyle: dataStyle);
     sheet.updateCell(CellIndex.indexByColumnRow(rowIndex: currentRowIndex, columnIndex: currentColIndex++), IntCellValue((hangarItem.currentPrice - hangarItem.price) ~/ 100), cellStyle: dataStyle);
@@ -208,7 +199,7 @@ void writeUpgradeInfoByHangarItems(Sheet sheet, List<HangarItem> hangarItems, in
     currentColIndex = colIndex;
     if (hangarItem.isUpgrade) {
       sheet.updateCell(CellIndex.indexByColumnRow(rowIndex: currentRowIndex, columnIndex: currentColIndex++), IntCellValue(hangarItem.number), cellStyle: dataStyle);
-      sheet.updateCell(CellIndex.indexByColumnRow(rowIndex: currentRowIndex, columnIndex: currentColIndex++), TextCellValue(hangarItem.chineseName!), cellStyle: dataStyle);
+      sheet.updateCell(CellIndex.indexByColumnRow(rowIndex: currentRowIndex, columnIndex: currentColIndex++), TextCellValue(hangarItem.chineseName ?? hangarItem.name), cellStyle: dataStyle);
       if (hangarItem.fromShip != null) {
         if (hangarItem.fromShip!.chineseName != null) {
           sheet.updateCell(CellIndex.indexByColumnRow(rowIndex: currentRowIndex, columnIndex: currentColIndex++), TextCellValue(hangarItem.fromShip!.chineseName!), cellStyle: dataStyle);
@@ -272,7 +263,10 @@ void writeUpgradeInfoByHangarItems(Sheet sheet, List<HangarItem> hangarItems, in
 }
 
 
-Future<void> generateShipExcelTable(List<HangarItem> hangarItems, String userName) async {
+Future<void> generateShipExcelTable(List<HangarItem> hangarItems, String userName) =>
+    _saveWorkbook('舰船清单', () => _buildShipWorkbook(hangarItems, userName));
+
+Excel _buildShipWorkbook(List<HangarItem> hangarItems, String userName) {
   var excel = Excel.createExcel();
   Sheet sheet = excel['Sheet1'];
   sheet.merge(CellIndex.indexByString('A1'), CellIndex.indexByString('M1'));
@@ -322,30 +316,12 @@ Future<void> generateShipExcelTable(List<HangarItem> hangarItems, String userNam
 
   writeShipInfoByHangarItems(sheet, hangarItems, rowIndex, colIndex, dataStyle);
 
-
-  // 保存 Excel 文件
-  try {
-    List<int>? bytes = excel.encode();
-    if (bytes != null) {
-      Directory? appDocDir = await getApplicationDocumentsDirectory();
-      String filePath = '${appDocDir.path}/Hangar_Report.xlsx';
-      File(filePath)
-        ..createSync(recursive: true)
-        ..writeAsBytesSync(bytes);
-      showToast(message: '机库导出成功！文件被保存到: $filePath');
-
-      // Open the file based on the platform
-      await _openFile(filePath);
-
-    }
-  } catch (e) {
-    showAlert(message: '导出机库失败: $e');
-  }
+  return excel;
 }
 
 
 String shipMapKey(String shipName, HangarItem hangarItem) {
-  return "${shipName}#${hangarItem.date}#${hangarItem.canGit}#${hangarItem.canReclaim}#${hangarItem.status}#${hangarItem.insurance}#${(hangarItem.currentPrice - hangarItem.price) / (hangarItem.currentPrice)}";
+  return "$shipName#${hangarItem.date}#${hangarItem.canGit}#${hangarItem.canReclaim}#${hangarItem.status}#${hangarItem.insurance}#${(hangarItem.currentPrice - hangarItem.price) / (hangarItem.currentPrice)}";
 }
 
 void writeShipInfoByHangarItems(Sheet sheet, List<HangarItem> hangarItems, int rowIndex, int colIndex, CellStyle dataStyle) {
@@ -394,64 +370,4 @@ void writeShipInfoByHangarItems(Sheet sheet, List<HangarItem> hangarItems, int r
 
       currentRowIndex++;
     });
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// Helper function to open the file
-Future<void> _openFile(String filePath) async {
-  try {
-    if (Platform.isAndroid || Platform.isIOS) {
-      // For Android and iOS, use the open_file package
-      print('Attempting to open file on mobile: $filePath');
-      final OpenResult result = await OpenFile.open(filePath);
-
-      // Check the result
-      if (result.type == ResultType.done) {
-        print('File opened successfully.');
-      } else {
-        print('Error opening file: ${result.message}');
-        print('Result type: ${result.type}');
-        // Handle specific errors:
-        // result.type == ResultType.noAppToOpen
-        // result.type == ResultType.fileNotFound
-        // result.type == ResultType.permissionDenied
-      }
-    } else if (Platform.isMacOS) {
-      await Process.run('open', [filePath], runInShell: true);
-      print('Attempting to open file on macOS: $filePath');
-    } else if (Platform.isWindows) {
-      await Process.run('cmd', ['/c', 'start', '""', filePath], runInShell: false);
-      print('Attempting to open file on Windows: $filePath');
-    } else if (Platform.isLinux) {
-      await Process.run('xdg-open', [filePath], runInShell: true);
-      print('Attempting to open file on Linux: $filePath');
-    } else {
-      print('File opening not supported on this platform or not implemented.');
-    }
-  } catch (e) {
-    print('An exception occurred while trying to open the file: $e');
-    print('File path that failed to open: $filePath');
-  }
 }
