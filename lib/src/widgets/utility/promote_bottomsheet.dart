@@ -6,6 +6,8 @@ import 'package:refuge_next/src/network/cirno/cirno_api.dart';
 import 'package:wolt_modal_sheet/wolt_modal_sheet.dart';
 
 import '../../network/graphql/promote.dart';
+import '../../network/graphql/luminalia.dart';
+import 'luminalia_rewards.dart';
 
 class UseCaseOption {
   final String title;
@@ -18,23 +20,20 @@ class UseCaseOption {
 }
 
 class ModalSheetUtil {
-  static late List<UseCaseOption> _options;
-  static late List<PromotionCode> _promotions;
-  // [
-  //   UseCaseOption(title: 'Page with forced max height'),
-  //   UseCaseOption(title: 'Page with hero image'),
-  //   UseCaseOption(title: 'Page with lazy loading list'),
-  //   UseCaseOption(title: 'Page with auto-focus text field'),
-  //   UseCaseOption(title: 'All the pages in one flow'),
-  // ];
-  
-  
-
   static Future<List<String>?> showUseCaseSelector(BuildContext context) async {
-    
-    _promotions = await CirnoApiClient().getAllPromotionCodes();
-    _options = _promotions.map((promotion) => UseCaseOption(title: promotion.chineseTitle)).toList();
-    
+    final showCalendar = luminaliaSeason(DateTime.now());
+    late final List<PromotionCode> promotions;
+    var loadFailed = false;
+    try {
+      promotions = await CirnoApiClient().getAllPromotionCodes();
+    } catch (_) {
+      promotions = [];
+      loadFailed = true;
+    }
+    if (!context.mounted) return null;
+    final options =
+        promotions.map((p) => UseCaseOption(title: p.chineseTitle)).toList();
+
     return await WoltModalSheet.show<List<String>?>(
       context: context,
       pageListBuilder: (context) {
@@ -47,7 +46,8 @@ class ModalSheetUtil {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('礼物兑换',
-                        style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold)),
+                        style: TextStyle(
+                            fontSize: 25, fontWeight: FontWeight.bold)),
                     Text('请选择要领取的奖励',
                         style: TextStyle(fontSize: 15, color: Colors.grey)),
                   ],
@@ -55,7 +55,7 @@ class ModalSheetUtil {
             trailingNavBarWidget: Container(
               height: 38,
               decoration: BoxDecoration(
-                color: Colors.grey.withOpacity(0.2), // 设置背景颜色
+                color: Colors.grey.withValues(alpha: 0.2), // 设置背景颜色
                 shape: BoxShape.circle, // 设置形状为圆形
               ),
               child: IconButton(
@@ -64,7 +64,6 @@ class ModalSheetUtil {
                 onPressed: Navigator.of(context).pop,
               ),
             ),
-
             child: StatefulBuilder(
               builder: (context, setState) {
                 return Padding(
@@ -74,40 +73,53 @@ class ModalSheetUtil {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const SizedBox(height: 24),
-                      ..._buildCheckboxList(setState),
+                      if (showCalendar) const LuminaliaRewards(),
+                      if (loadFailed) const Text("兑换码列表暂时无法加载"),
+                      ..._buildCheckboxList(options, setState),
                       const SizedBox(height: 24),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.blue,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
+                      if (options.isNotEmpty)
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.blue,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
                           ),
-                        ),
-                        onPressed: _options.any((option) => option.isSelected)
-                            ? () async {
-                          final selectedOptions = _options
-                              .where((option) => option.isSelected)
-                              .map((option) => option.title)
-                              .toList();
-                          
-                          for (var i = 0; i < _options.length; i++) {
-                            if (_options[i].isSelected) {
-                              final response = await PromoteReq(code: _promotions[i].code, id: _promotions[i].promo).execute();
+                          onPressed: options.any((option) => option.isSelected)
+                              ? () async {
+                                  final selectedOptions = options
+                                      .where((option) => option.isSelected)
+                                      .map((option) => option.title)
+                                      .toList();
 
-                              if (response!.data.promotionalCode.validate.isValid) {
-                                showToast(message: "奖励: ${_promotions[i].chineseTitle}领取成功~");
-                                continue;
-                              }
-                              showToast(message: response.data.promotionalCode.validate.error);
-                            }
-                          }
-                          Navigator.pop(context, selectedOptions);
-                        }
-                            : null,
-                        child: const Text("点击领取!"),
-                      ),
+                                  for (var i = 0; i < options.length; i++) {
+                                    if (options[i].isSelected) {
+                                      final response = await PromoteReq(
+                                              code: promotions[i].code,
+                                              id: promotions[i].promo)
+                                          .execute();
+
+                                      if (response!.data.promotionalCode
+                                          .validate.isValid) {
+                                        showToast(
+                                            message:
+                                                "奖励: ${promotions[i].chineseTitle}领取成功~");
+                                        continue;
+                                      }
+                                      showToast(
+                                          message: response.data.promotionalCode
+                                              .validate.error);
+                                    }
+                                  }
+                                  if (context.mounted) {
+                                    Navigator.pop(context, selectedOptions);
+                                  }
+                                }
+                              : null,
+                          child: const Text("点击领取!"),
+                        ),
                       const SizedBox(height: 16),
                     ],
                   ),
@@ -120,23 +132,24 @@ class ModalSheetUtil {
     );
   }
 
-  static List<Widget> _buildCheckboxList(StateSetter setState) {
+  static List<Widget> _buildCheckboxList(
+      List<UseCaseOption> options, StateSetter setState) {
     return List.generate(
-      _options.length,
-          (index) => Column(
+      options.length,
+      (index) => Column(
         children: [
           CheckboxListTile(
-            title: Text(_options[index].title),
-            value: _options[index].isSelected,
+            title: Text(options[index].title),
+            value: options[index].isSelected,
             onChanged: (bool? value) {
               setState(() {
-                _options[index].isSelected = value ?? false;
+                options[index].isSelected = value ?? false;
               });
             },
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
           ),
-          if (index < _options.length - 1) const Divider(),
+          if (index < options.length - 1) const Divider(),
         ],
       ),
     );
