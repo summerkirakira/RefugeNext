@@ -6,7 +6,7 @@ import 'package:refuge_next/src/network/cirno/cirno_api.dart';
 import 'package:wolt_modal_sheet/wolt_modal_sheet.dart';
 
 import '../../network/graphql/promote.dart';
-import '../../network/graphql/luminalia.dart';
+import '../../network/luminalia_config.dart';
 import 'luminalia_rewards.dart';
 
 class UseCaseOption {
@@ -21,7 +21,7 @@ class UseCaseOption {
 
 class ModalSheetUtil {
   static Future<List<String>?> showUseCaseSelector(BuildContext context) async {
-    final showCalendar = luminaliaSeason(DateTime.now());
+    final calendarConfig = LuminaliaConfig.load();
     late final List<PromotionCode> promotions;
     var loadFailed = false;
     try {
@@ -73,7 +73,7 @@ class ModalSheetUtil {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const SizedBox(height: 24),
-                      if (showCalendar) const LuminaliaRewards(),
+                      LuminaliaRewards(initialConfig: calendarConfig),
                       if (loadFailed) const Text("兑换码列表暂时无法加载"),
                       ..._buildCheckboxList(options, setState),
                       const SizedBox(height: 24),

@@ -1,9 +1,60 @@
 import 'dart:convert';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refuge_next/src/network/graphql/luminalia.dart';
 
 void main() {
+  test('immediately reads back redeemed status after the claim', () async {
+    final calls = <String>[];
+    expect(
+        await confirmCalendarGift(
+          submit: () async {
+            calls.add('submit');
+          },
+          onConfirming: () => calls.add('confirming'),
+          isRedeemed: () async {
+            calls.add('read');
+            return true;
+          },
+        ),
+        isTrue);
+    expect(calls, ['submit', 'confirming', 'read']);
+  });
+
+  test(
+      'recovers a lost acknowledgement and a delayed update without resubmitting',
+      () async {
+    int writes = 0, reads = 0;
+    expect(
+        await confirmCalendarGift(
+          submit: () async {
+            writes++;
+            throw DioException(requestOptions: RequestOptions());
+          },
+          onConfirming: () {},
+          isRedeemed: () async => ++reads == 2,
+        ),
+        isTrue);
+    expect(writes, 1);
+    expect(reads, 2);
+  });
+
+  test('a successful submission alone does not confirm receipt', () async {
+    int reads = 0;
+    expect(
+        await confirmCalendarGift(
+          submit: () async {},
+          onConfirming: () {},
+          isRedeemed: () async {
+            reads++;
+            return false;
+          },
+        ),
+        isFalse);
+    expect(reads, 3);
+  });
+
   test('reads the official content URL and the ordered reward widget settings',
       () {
     final contentUrl =
@@ -50,6 +101,5 @@ void main() {
     expect(gifts.map((g) => g.redeemed), [false, true]);
     final end = DateTime.utc(2027, 1, 11, 20);
     expect(availableCalendarGifts(['a'], rows, end), isEmpty);
-    expect(luminaliaSeason(end), isFalse);
   });
 }

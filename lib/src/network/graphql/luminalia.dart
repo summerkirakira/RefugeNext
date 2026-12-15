@@ -3,14 +3,9 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:html/parser.dart' as html;
 
+import '../../services/rsi_session_service.dart';
 import '../api_service.dart';
-
-const luminaliaPage =
-    'https://robertsspaceindustries.com/en/comm-link/transmission/21461-Luminalia-2956';
-
-bool luminaliaSeason(DateTime now) =>
-    !now.isBefore(DateTime.utc(2026, 12, 10, 16)) &&
-    now.isBefore(DateTime.utc(2027, 1, 11, 20));
+import '../luminalia_config.dart';
 
 Uri luminaliaContentUrl(String page) {
   final props = html
@@ -20,7 +15,8 @@ Uri luminaliaContentUrl(String page) {
   final data = jsonDecode(props ?? '');
   final uri =
       Uri.parse(data['routerParams']['props']['content']['htmlUrl'] as String);
-  if (uri.origin != Uri.parse(luminaliaPage).origin ||
+  if (uri.origin != RsiSessionService.origin.origin ||
+      uri.userInfo.isNotEmpty ||
       !uri.path.startsWith('/alexandria/html/')) {
     throw const FormatException('无法识别活动页');
   }
@@ -86,55 +82,105 @@ List<CalendarGift> availableCalendarGifts(
 }
 
 class LuminaliaCalendar {
+  final LuminaliaConfig config;
   final CalendarSettings settings;
   final int generation;
   final bool anonymous;
   final List<CalendarGift> gifts;
 
   LuminaliaCalendar._(
-      this.settings, this.generation, this.anonymous, this.gifts);
+      this.config, this.settings, this.generation, this.anonymous, this.gifts);
 
-  static Future<LuminaliaCalendar> load() async {
+  static void _requireActive(LuminaliaConfig config) {
+    if (!config.isActive(DateTime.now())) throw StateError('活动未开放');
+  }
+
+  static Future<LuminaliaCalendar> load(LuminaliaConfig config) async {
+    _requireActive(config);
     final public = Dio(BaseOptions(
         responseType: ResponseType.plain,
+        followRedirects: false,
         connectTimeout: const Duration(seconds: 12),
         receiveTimeout: const Duration(seconds: 15)));
     try {
-      final page = await public.get<String>(luminaliaPage);
+      final page = await public.getUri<String>(config.page);
+      _requireActive(config);
       final content =
           await public.getUri<String>(luminaliaContentUrl(page.data!));
       final settings = parseLuminaliaWidget(content.data!);
       final api = RsiApiClient();
       final generation = api.session.generation;
-      final response = await api.graphql(data: {
-        'query': _statusQuery,
-        'variables': {
-          'query': {'slugs': settings.slugs}
-        }
-      });
-      final data = response.data['data'];
-      final gifts = availableCalendarGifts(settings.slugs,
-          data['rewardBundle']['getRewards'] as List, DateTime.now());
-      api.session.assertGeneration(generation);
-      return LuminaliaCalendar._(
-          settings, generation, data['account']['isAnonymous'] as bool, gifts);
+      return await _readStatus(config, settings, generation);
     } finally {
       public.close();
     }
   }
 
-  Future<bool> claim(String slug) async {
+  static Future<LuminaliaCalendar> _readStatus(
+      LuminaliaConfig config, CalendarSettings settings, int generation) async {
+    _requireActive(config);
+    final api = RsiApiClient();
+    api.session.assertGeneration(generation);
+    final response = await api.graphql(data: {
+      'query': _statusQuery,
+      'variables': {
+        'query': {'slugs': settings.slugs}
+      }
+    });
+    final data = response.data['data'];
+    final gifts = availableCalendarGifts(settings.slugs,
+        data['rewardBundle']['getRewards'] as List, DateTime.now());
+    api.session.assertGeneration(generation);
+    return LuminaliaCalendar._(config, settings, generation,
+        data['account']['isAnonymous'] as bool, gifts);
+  }
+
+  Future<bool> claim(String slug,
+      {required void Function() onConfirming}) async {
+    _requireActive(config);
     final api = RsiApiClient();
     api.session.assertGeneration(generation);
     if (anonymous || !gifts.any((g) => g.slug == slug && !g.redeemed)) {
       return false;
     }
-    final response = await api.graphql(data: {
-      'query': _claimMutation,
-      'variables': {'token': settings.token, 'rewardSlug': slug}
-    });
-    return response.data['data']?['rewardBundle']?['redeemReward']
-            ?['success'] ==
-        true;
+    return confirmCalendarGift(
+      submit: () async {
+        await api.graphql(data: {
+          'query': _claimMutation,
+          'variables': {'token': settings.token, 'rewardSlug': slug}
+        });
+      },
+      onConfirming: onConfirming,
+      isRedeemed: () async {
+        final current = await _readStatus(config, settings, generation);
+        return !current.anonymous &&
+            current.gifts.any((g) => g.slug == slug && g.redeemed);
+      },
+    );
   }
+}
+
+/// RSI can apply a claim even when its response is lost. Retry only the status query.
+Future<bool> confirmCalendarGift({
+  required Future<void> Function() submit,
+  required Future<bool> Function() isRedeemed,
+  required void Function() onConfirming,
+}) async {
+  try {
+    await submit();
+  } on DioException {
+    // The subsequent account query establishes the outcome.
+  }
+  onConfirming();
+  for (var attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) {
+      await Future<void>.delayed(Duration(milliseconds: 600 * attempt));
+    }
+    try {
+      if (await isRedeemed()) return true;
+    } on DioException {
+      if (attempt == 2) rethrow;
+    }
+  }
+  return false;
 }
