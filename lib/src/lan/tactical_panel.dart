@@ -7,6 +7,8 @@ class _TacticalPanel extends StatelessWidget {
   final FlightTelemetry frame;
   final FlightHistory history;
 
+  static const _lampGap = 4.0;
+
   Widget _signals() {
     final data = frame.tactical;
     return _Panel(
@@ -18,8 +20,9 @@ class _TacticalPanel extends StatelessWidget {
         const SizedBox(width: 5),
         Text(data.mode ?? '—', style: palette.type(15, color: palette.accent)),
       ]),
+      const SizedBox(height: 8),
       for (final row in [0, 5]) ...[
-        const SizedBox(height: 8),
+        if (row > 0) const SizedBox(height: _lampGap),
         Row(children: [
           for (final lamp in Indicator.values.skip(row).take(5))
             Expanded(child: _lamp(lamp, data.signals[lamp] ?? Signal.unknown)),
@@ -31,13 +34,13 @@ class _TacticalPanel extends StatelessWidget {
   Widget _countermeasures(TacticalTelemetry data, bool tall) => _Panel(
       padding: EdgeInsets.symmetric(horizontal: 14, vertical: tall ? 18 : 10),
       child: Row(children: [
-        _counter(Icons.flare, '诱饵弹', data.decoys),
+        _counter(Scmdi.shipDecoy, '诱饵弹', data.decoys),
         Container(
             width: 1,
             height: 36,
             color: palette.line,
             margin: const EdgeInsets.symmetric(horizontal: 12)),
-        _counter(Icons.graphic_eq, '噪声弹', data.noise),
+        _counter(Scmdi.shipNoiseField, '噪声弹', data.noise),
       ]));
 
   @override
@@ -68,6 +71,19 @@ class _TacticalPanel extends StatelessWidget {
     ]);
   }
 
+  IconData _alertIcon(Indicator lamp) => switch (lamp) {
+        Indicator.missile => Scmdi.missileAlert,
+        Indicator.hit => Scmdi.projectileHitAlert,
+        Indicator.proximity => Scmdi.proximityAlert,
+        Indicator.radar => Scmdi.radarAlert,
+        Indicator.shield => Scmdi.shieldsAlert,
+        Indicator.weapon => Scmdi.weaponsAlert,
+        Indicator.power => Scmdi.powerPlantAlert,
+        Indicator.thrust => Scmdi.thrustersAlert,
+        Indicator.cooling => Scmdi.coolerAlert,
+        Indicator.quantum => Scmdi.quantumDriveAlert,
+      };
+
   Widget _lamp(Indicator lamp, Signal state) {
     final (fg, bg) = switch (state) {
       Signal.major => (Colors.white, palette.alert),
@@ -79,8 +95,8 @@ class _TacticalPanel extends StatelessWidget {
         triggerMode: TooltipTriggerMode.tap,
         message: '${lamp.label} · ${state.label}',
         child: Container(
-          height: 32,
-          margin: const EdgeInsets.symmetric(horizontal: 2),
+          height: 44,
+          margin: const EdgeInsets.symmetric(horizontal: _lampGap / 2),
           alignment: Alignment.center,
           decoration:
               BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
@@ -89,14 +105,14 @@ class _TacticalPanel extends StatelessWidget {
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(
                     switch (state) {
-                      Signal.nominal => Icons.circle,
+                      Signal.nominal => MaterialCommunityIcons.circle_medium,
                       Signal.unknown => Icons.remove,
                       Signal.off => Icons.power_settings_new,
-                      _ => Icons.priority_high_rounded,
+                      Signal.minor || Signal.major => _alertIcon(lamp),
                     },
-                    size: state == Signal.nominal ? 7 : 14,
+                    size: 22,
                     color: state == Signal.nominal ? palette.ready : fg),
-                const SizedBox(width: 4),
+                const SizedBox(width: 5),
                 Text(lamp.label, style: palette.type(14, color: fg)),
               ])),
         ));

@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart'
     show SliverGridGeometry, SliverGridLayout, SliverConstraints;
 import 'package:flutter/services.dart';
 import 'package:flutter_vector_icons/flutter_vector_icons.dart';
+import 'package:scmdi/scmdi.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 
@@ -540,13 +541,11 @@ class _FlightStatus extends StatelessWidget {
 
   Widget _panel() {
     final entries = [
-      _indicator(SystemControl.coupled, MaterialCommunityIcons.crosshairs_gps,
-          '耦合', frame.coupled),
-      _indicator(SystemControl.cruise, Icons.speed, '巡航', frame.cruise),
-      _deployment(SystemControl.gear, MaterialCommunityIcons.airplane_landing,
-          '起落架', frame.gear),
-      _deployment(
-          SystemControl.vtol, MaterialCommunityIcons.fan, 'VTOL', frame.vtol),
+      _indicator(SystemControl.coupled, Scmdi.decouple, '耦合', frame.coupled),
+      _indicator(SystemControl.cruise,
+          MaterialCommunityIcons.car_cruise_control, '巡航', frame.cruise),
+      _deployment(SystemControl.gear, Scmdi.landingGearDown, '起落架', frame.gear),
+      _deployment(SystemControl.vtol, Scmdi.vtol, 'VTOL', frame.vtol),
     ];
     return _Panel(
       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -669,7 +668,7 @@ class _QuantumPanel extends StatelessWidget {
     };
     return Column(children: [
       Row(children: [
-        Icon(Icons.rocket_launch_outlined, color: accent, size: 21),
+        Icon(Scmdi.quantumTravel, color: accent, size: 21),
         const SizedBox(width: 6),
         Text('量子航行', style: palette.type(17), textScaler: TextScaler.noScaling),
         const Spacer(),
@@ -739,8 +738,7 @@ class _QuantumPanel extends StatelessWidget {
       Divider(color: palette.line, height: 8),
       Expanded(
           flex: 2,
-          child:
-              _bar('量子燃料', fuel, palette.curve, MaterialCommunityIcons.atom)),
+          child: _bar('量子燃料', fuel, palette.curve, Scmdi.quantumDrive)),
     ]);
   }
 }
@@ -1144,7 +1142,7 @@ class _BoostBarState extends State<_BoostBar>
           };
           final accent = color.withValues(alpha: strength);
           return Row(children: [
-            Icon(MaterialCommunityIcons.fire, size: 23, color: accent),
+            Icon(Scmdi.afterburner, size: 23, color: accent),
             const SizedBox(width: 6),
             SizedBox(
                 width: 60,
@@ -1375,10 +1373,8 @@ Widget _shieldRing(_ShieldArcs arcs) => CustomPaint(
     painter: arcs,
     child: SizedBox.square(
         dimension: 104,
-        child: Stack(alignment: Alignment.center, children: [
-          Icon(Feather.shield, size: 44, color: arcs.palette.accent),
-          Icon(Icons.bolt_rounded, size: 23, color: arcs.palette.accent),
-        ])));
+        child: Center(
+            child: Icon(Scmdi.ship, size: 44, color: arcs.palette.accent))));
 
 class _ShieldDiagram extends StatelessWidget {
   final _DashboardPalette palette;
@@ -1529,15 +1525,15 @@ class _Resources extends StatelessWidget {
   Widget build(BuildContext context) =>
       Column(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
         Row(children: [
-          _meter(Feather.shield, '船体', frame.hull),
+          _meter(Scmdi.ship, '船体', frame.hull),
           const SizedBox(width: 20),
-          _meter(MaterialCommunityIcons.shield_check_outline, '护盾',
-              frame.shieldTotal ?? frame.shields?.total),
+          _meter(
+              Scmdi.shields, '护盾', frame.shieldTotal ?? frame.shields?.total),
         ]),
         Row(children: [
           _meter(Feather.droplet, '氢燃料', frame.hydrogen),
           const SizedBox(width: 20),
-          _meter(MaterialCommunityIcons.atom, '量子燃料', frame.quantum),
+          _meter(Scmdi.quantumDrive, '量子燃料', frame.quantum),
         ]),
         Row(children: [
           _trend(history.hydrogenBurn),
@@ -1597,17 +1593,13 @@ class _FlightTabs extends StatelessWidget {
     final active = colors.primary;
     final (label, outline, filled) = switch (tab) {
       _Tab.personal => ('个人', Icons.person_outlined, Icons.person_rounded),
-      _Tab.flight => ('飞行', Icons.flight_outlined, Icons.flight_rounded),
+      _Tab.flight => ('飞行', Scmdi.ship, Scmdi.ship),
       _Tab.overview => (
           '总览',
           Icons.grid_view_outlined,
           Icons.grid_view_rounded
         ),
-      _Tab.tactical => (
-          '战术',
-          Icons.gps_fixed_outlined,
-          Icons.gps_fixed_rounded
-        ),
+      _Tab.tactical => ('战术', Scmdi.weapons, Scmdi.weapons),
       _Tab.systems => ('系统', Icons.settings_outlined, Icons.settings_rounded),
       _Tab.performance => (
           '性能',

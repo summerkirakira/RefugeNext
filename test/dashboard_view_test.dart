@@ -79,7 +79,9 @@ void main() {
           colors.primary);
       expect(tester.getSize(bar).height, kBottomNavigationBarHeight + 20);
       expect(find.byIcon(Icons.person_rounded), findsOneWidget);
-      final flight = find.byIcon(Icons.flight_outlined);
+      final flight = find.descendant(
+          of: find.byKey(const ValueKey(DashboardTab.flight)),
+          matching: find.byType(Icon));
       final disabled = tester.widget<Icon>(flight).color!;
       final idle =
           tester.widget<Icon>(find.byIcon(Icons.monitor_heart_outlined)).color!;

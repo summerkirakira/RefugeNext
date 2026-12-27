@@ -10,6 +10,7 @@ import 'package:refuge_next/src/lan/flight_page.dart';
 import 'package:refuge_next/src/lan/flight_telemetry.dart';
 import 'package:refuge_next/src/lan/game_telemetry.dart';
 import 'package:refuge_next/src/lan/sc/telemetry.pbgrpc.dart';
+import 'package:scmdi/scmdi.dart';
 
 TelemetryStreamResponse snapshot(List<double> faces) => TelemetryStreamResponse(
       vehicle: VehicleFrame(
@@ -416,12 +417,16 @@ void main() {
     expect(history.window(30), isEmpty);
   });
 
+  Finder shieldShip() => find.descendant(
+      of: find.byKey(const ValueKey('source.instruments')),
+      matching: find.byIcon(Scmdi.ship));
+
   testWidgets('single shield ring tracks the face, falling back to the total',
       (tester) async {
     final history = FlightHistory()..add(0, 123);
-    final bolt = find.byIcon(Icons.bolt_rounded);
+    final ship = shieldShip();
     final ring =
-        find.ancestor(of: bolt, matching: find.byType(CustomPaint)).first;
+        find.ancestor(of: ship, matching: find.byType(CustomPaint)).first;
     Finder shieldText(String value) => find.descendant(
         of: find.byKey(const ValueKey('source.instruments')),
         matching: find.text(value));
@@ -434,7 +439,8 @@ void main() {
       final label = shieldText('${(level * 100).round()}%');
       expect(tester.getTopLeft(label).dy,
           greaterThan(tester.getBottomLeft(ring).dy));
-      expect(tester.getCenter(bolt), tester.getCenter(ring));
+      expect(tester.getCenter(ship),
+          offsetMoreOrLessEquals(tester.getCenter(ring)));
       final pattern = paints
         ..circle(strokeWidth: 8, style: PaintingStyle.stroke);
       if (level > 0 && level < 1) {
@@ -449,7 +455,7 @@ void main() {
     expect(shieldText('75%'), findsOneWidget);
     expect(tester.renderObject(ring), paints..arc(sweepAngle: 1.5 * math.pi));
     await render(snapshot([])..vehicle.state.clearShields());
-    expect(bolt, findsNothing);
+    expect(ship, findsNothing);
   });
 
   testWidgets(
@@ -467,7 +473,7 @@ void main() {
       expect(find.text('实时'), findsOneWidget);
       expect(find.text('模拟中'), findsNothing);
       expect(find.text(entry.key), findsOneWidget);
-      expect(find.byIcon(Icons.bolt_rounded),
+      expect(shieldShip(),
           entry.value.length == 2 ? findsNothing : findsOneWidget);
       expect(find.textContaining(RegExp('护盾监控|护盾正常|护盾受损|护盾告急')), findsNothing);
       expect(find.text('75%'), findsOneWidget);

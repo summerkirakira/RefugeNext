@@ -1519,6 +1519,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.2"
+  scmdi:
+    dependency: "direct main"
+    description:
+      name: scmdi
+      sha256: "271532b83ebf7fe47688dc7c3f1f8f4cd7b21a5760a6b6cc8bd232d8609615cc"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.3"
   screen_retriever:
     dependency: transitive
     description:

@@ -211,7 +211,8 @@ void main() {
       'pin overview across seat changes and relaunch, unpin to resume seat navigation',
       (tester) async {
     await show(tester);
-    expect(find.byIcon(Icons.flight_rounded), findsOneWidget);
+    expect(tester.getSemantics(tab(DashboardTab.flight)),
+        isSemantics(isSelected: true));
     await tap(tester, tab(DashboardTab.overview));
     final shieldPosition = tester.getRect(cell(1));
     expect(find.descendant(of: cell(1), matching: find.text('峰值过载')),

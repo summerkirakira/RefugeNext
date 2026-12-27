@@ -2,11 +2,14 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_vector_icons/flutter_vector_icons.dart'
+    show MaterialCommunityIcons;
 import 'package:refuge_next/src/lan/flight_page.dart';
 import 'package:refuge_next/src/lan/flight_telemetry.dart';
 import 'package:refuge_next/src/lan/game_telemetry.dart';
 import 'package:refuge_next/src/lan/personal_telemetry.dart';
 import 'package:refuge_next/src/lan/sc/telemetry.pb.dart';
+import 'package:scmdi/scmdi.dart';
 
 // Serialized with the unmodified sc-5.0.4 Python bindings, independently of
 // Refuge's reduced Dart schema. This vehicle has no instruments or weapons.
@@ -165,6 +168,30 @@ void main() {
     await tester.pump();
     expect(find.text('心率'), findsOneWidget);
     expect(find.text('系统供电'), findsNothing);
+  });
+
+  testWidgets('hull icons track door, light, gear and VTOL states',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: FlightPage()));
+    await tester.tap(find.text('系统'));
+    await tester.pump();
+    for (final (label, before, after) in [
+      (
+        '全船舱门',
+        MaterialCommunityIcons.door_sliding,
+        MaterialCommunityIcons.door_sliding_open
+      ),
+      ('外灯', Scmdi.lightsOff, Scmdi.lights),
+      ('起落架', Scmdi.landingGearUp, Scmdi.landingGearDown),
+      ('VTOL', Scmdi.vtolOff, Scmdi.vtol),
+    ]) {
+      expect(find.byIcon(before), findsOneWidget);
+      await tester.tap(find.text(label));
+      await tester.pump();
+      expect(find.byIcon(after), findsOneWidget);
+      expect(find.byIcon(before), findsNothing);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets(

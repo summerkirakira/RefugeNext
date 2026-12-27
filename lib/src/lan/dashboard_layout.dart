@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:scmdi/scmdi.dart';
 
 import 'flight_telemetry.dart' show Reading;
 import 'performance_telemetry.dart';
@@ -117,8 +118,11 @@ class ComponentSpec {
 
   IconData get icon => switch (source) {
         Reading.hydrogen => Icons.water_drop_outlined,
-        Reading.quantum => Icons.blur_circular,
-        Reading.shield => Icons.verified_user_outlined,
+        Reading.quantum => Scmdi.quantumDrive,
+        Reading.shield => Scmdi.shields,
+        Reading.hull => Scmdi.ship,
+        Reading.decoys => Scmdi.shipDecoy,
+        Reading.noise => Scmdi.shipNoiseField,
         Reading.heart => Icons.favorite_border,
         Reading.oxygen => Icons.bubble_chart_outlined,
         Reading.food => Icons.restaurant,

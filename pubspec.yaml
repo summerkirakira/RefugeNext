@@ -100,6 +100,7 @@ dependencies:
   starcitizen_wiki_api:
     path: packages/starcitizen_wiki_api
   flutter_vector_icons: ^2.0.0
+  scmdi: 0.1.3
   fl_chart: ^1.2.0
   basic_utils: 5.7.0
   flutter_secure_storage: ^9.2.4

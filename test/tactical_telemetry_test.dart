@@ -8,6 +8,7 @@ import 'package:refuge_next/src/lan/game_telemetry.dart';
 import 'package:refuge_next/src/lan/sc/telemetry.pb.dart';
 import 'package:refuge_next/src/lan/tactical_telemetry.dart';
 import 'package:refuge_next/src/repo/game_item_translation.dart';
+import 'package:scmdi/scmdi.dart';
 
 void main() {
   const className = 'GATS_BallisticGatling_S3';
@@ -172,10 +173,14 @@ void main() {
     expect(find.text('未供电'), findsOneWidget);
     expect(find.text('未就绪'), findsOneWidget);
     expect(find.byTooltip('受击 · 警告'), findsOneWidget);
+    expect(find.byIcon(Scmdi.projectileHitAlert), findsOneWidget);
+    expect(find.byIcon(Scmdi.missileAlert), findsNothing);
     expect(tester.widget<LineChart>(find.byType(LineChart)).data.maxX, 30);
     await tester.pump(const Duration(seconds: 7));
     expect(find.text('导弹模式'), findsOneWidget);
     expect(find.byTooltip('导弹 · 警告'), findsOneWidget);
+    expect(find.byIcon(Scmdi.missileAlert), findsOneWidget);
+    expect(find.byIcon(Scmdi.projectileHitAlert), findsNothing);
     expect(find.text('49'), findsOneWidget);
     await tester.tap(find.text('飞行'));
     await tester.pump();

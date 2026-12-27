@@ -68,13 +68,15 @@ class _SystemPanel extends StatelessWidget {
   Widget _hullCard() {
     return _Panel(
         child: Column(children: [
-      _title(Icons.airplanemode_active, '舰体状态'),
+      _title(Scmdi.ship, '舰体状态'),
       Divider(color: palette.line, height: 14),
       _pair(
           _hull(
               SystemControl.doors,
               '全船舱门',
-              Icons.meeting_room_outlined,
+              data.doorsOpen == true
+                  ? MaterialCommunityIcons.door_sliding_open
+                  : MaterialCommunityIcons.door_sliding,
               data.doorsOpen == null
                   ? '—'
                   : data.doorsOpen!
@@ -101,15 +103,29 @@ class _SystemPanel extends StatelessWidget {
           _hull(
               SystemControl.lights,
               '外灯',
-              Icons.light_mode_outlined,
+              data.lights ? Scmdi.lights : Scmdi.lightsOff,
               data.lights ? '开启' : '关闭',
               data.lights ? palette.accent : palette.muted),
           _deployment(SystemControl.transformation, '变形', Icons.unfold_more,
               data.transformation)),
       _pair(
-          _deployment(SystemControl.gear, '起落架',
-              MaterialCommunityIcons.airplane_landing, data.gear),
-          _deployment(SystemControl.vtol, 'VTOL', MaterialCommunityIcons.fan,
+          _deployment(
+              SystemControl.gear,
+              '起落架',
+              switch (data.gear) {
+                Deployment.retracted ||
+                Deployment.retracting =>
+                  Scmdi.landingGearUp,
+                _ => Scmdi.landingGearDown,
+              },
+              data.gear),
+          _deployment(
+              SystemControl.vtol,
+              'VTOL',
+              switch (data.vtol) {
+                Deployment.retracted || Deployment.retracting => Scmdi.vtolOff,
+                _ => Scmdi.vtol,
+              },
               data.vtol)),
     ]));
   }
@@ -193,14 +209,14 @@ class _SystemPanel extends StatelessWidget {
     final state = data.power[group];
     final on = state == true;
     final icon = switch (group) {
-      PowerGroup.reactor => Icons.bolt,
-      PowerGroup.engines => Icons.rocket_launch_outlined,
-      PowerGroup.weapons => Icons.gps_fixed,
-      PowerGroup.coolers => Icons.ac_unit,
-      PowerGroup.lifeSupport => Icons.monitor_heart_outlined,
+      PowerGroup.reactor => Scmdi.powerPlant,
+      PowerGroup.engines => Scmdi.thrusters,
+      PowerGroup.weapons => Scmdi.weapons,
+      PowerGroup.coolers => Scmdi.cooler,
+      PowerGroup.lifeSupport => MaterialCommunityIcons.heart_pulse,
       PowerGroup.gravity => Icons.vertical_align_bottom,
-      PowerGroup.sensors => Icons.radar,
-      PowerGroup.shieldGenerators => Icons.shield_outlined,
+      PowerGroup.sensors => Scmdi.radar,
+      PowerGroup.shieldGenerators => Scmdi.shields,
       PowerGroup.shieldEmitters => Icons.sensors,
     };
     final color = on ? palette.accent : palette.muted;
