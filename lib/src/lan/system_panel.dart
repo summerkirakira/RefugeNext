@@ -2,10 +2,11 @@ part of 'flight_page.dart';
 
 class _SystemPanel extends StatelessWidget {
   final _DashboardPalette palette;
-  const _SystemPanel(this.palette, this.data, {this.controls, this.simulate});
+  const _SystemPanel(this.palette, this.frame, {this.controls, this.simulate});
   final SystemControls? controls;
   final void Function(SystemControl, bool)? simulate;
-  final SystemTelemetry data;
+  final FlightTelemetry frame;
+  SystemTelemetry get data => frame.systems!;
 
   static const _mainAssists = [
     Assist.coupled,
@@ -216,7 +217,7 @@ class _SystemPanel extends StatelessWidget {
       PowerGroup.lifeSupport => MaterialCommunityIcons.heart_pulse,
       PowerGroup.gravity => Icons.vertical_align_bottom,
       PowerGroup.sensors => Scmdi.radar,
-      PowerGroup.shieldGenerators => Scmdi.shields,
+      PowerGroup.shieldGenerators => _shieldIcon(frame),
       PowerGroup.shieldEmitters => Icons.sensors,
     };
     final color = on ? palette.accent : palette.muted;

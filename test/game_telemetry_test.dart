@@ -6,11 +6,14 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grpc/grpc.dart';
+import 'package:refuge_next/src/lan/dashboard_layout.dart';
+import 'package:refuge_next/src/lan/dashboard_view.dart';
 import 'package:refuge_next/src/lan/flight_page.dart';
 import 'package:refuge_next/src/lan/flight_telemetry.dart';
 import 'package:refuge_next/src/lan/game_telemetry.dart';
 import 'package:refuge_next/src/lan/sc/telemetry.pbgrpc.dart';
 import 'package:scmdi/scmdi.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 TelemetryStreamResponse snapshot(List<double> faces) => TelemetryStreamResponse(
       vehicle: VehicleFrame(
@@ -420,6 +423,42 @@ void main() {
   Finder shieldShip() => find.descendant(
       of: find.byKey(const ValueKey('source.instruments')),
       matching: find.byIcon(Scmdi.ship));
+
+  testWidgets('small shield icons follow the reported face count',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    addTearDown(() => SharedPreferences.setMockInitialValues({}));
+    final view = DashboardView();
+    addTearDown(view.dispose);
+    await view.restore();
+    const cards = [OverviewCard.power, OverviewCard.resources, Reading.shield];
+    view.layout = DashboardLayout([
+      for (final (id, card) in cards.indexed)
+        DashboardTile(id, DashboardWidgetRegistry.bySource[card]!),
+    ]);
+    view.update(page: DashboardTab.overview);
+    final history = FlightHistory();
+    for (final (faces, icon) in <(List<double>, IconData)>[
+      ([1, 1, 1, 1], Scmdi.shields),
+      ([0], Scmdi.shieldBubble),
+      ([.5, .25], Scmdi.shields),
+      ([.75], Scmdi.shieldBubble),
+      ([], Scmdi.shields),
+    ]) {
+      final message = snapshot(faces)
+        ..vehicle.state.power = VehiclePowerState(shieldGenerators: true);
+      await tester.pumpWidget(MaterialApp(
+          home: FlightPage(
+              view: view, live: GameFlight.decode(message), history: history)));
+      for (final (id, card) in cards.indexed) {
+        expect(
+            find.descendant(
+                of: find.byKey(ValueKey(id)), matching: find.byIcon(icon)),
+            findsOneWidget,
+            reason: '$card with ${faces.length} faces');
+      }
+    }
+  });
 
   testWidgets('single shield ring tracks the face, falling back to the total',
       (tester) async {

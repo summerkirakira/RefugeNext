@@ -205,8 +205,8 @@ class _FlightPageState extends State<FlightPage> with WidgetsBindingObserver {
       _Tab.personal => _PersonalPanel(palette, person!,
           widget.preview ? _demoTimeline : widget.timeline, monitor),
       _Tab.tactical => _TacticalPanel(palette, frame!, history!, _controls),
-      _Tab.systems => _SystemPanel(palette, frame!.systems!,
-          controls: _controls, simulate: _simulate),
+      _Tab.systems =>
+        _SystemPanel(palette, frame!, controls: _controls, simulate: _simulate),
     };
     return _avoidHinge(
         context,
@@ -1330,6 +1330,10 @@ class _ShieldMonitor extends StatelessWidget {
   }
 }
 
+// A total without face readings does not identify a single-face shield.
+IconData _shieldIcon(FlightTelemetry? frame) =>
+    frame?.partialFaces.length == 1 ? Scmdi.shieldBubble : Scmdi.shields;
+
 Widget _shieldFaces(_DashboardPalette palette, FlightTelemetry frame) {
   if (frame.shields != null) return _ShieldDiagram(palette, frame.shields!);
   final faces = frame.partialFaces;
@@ -1527,8 +1531,7 @@ class _Resources extends StatelessWidget {
         Row(children: [
           _meter(Scmdi.ship, '船体', frame.hull),
           const SizedBox(width: 20),
-          _meter(
-              Scmdi.shields, '护盾', frame.shieldTotal ?? frame.shields?.total),
+          _meter(_shieldIcon(frame), '护盾', frame.shieldLevel),
         ]),
         Row(children: [
           _meter(Feather.droplet, '氢燃料', frame.hydrogen),

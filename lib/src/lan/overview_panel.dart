@@ -108,7 +108,8 @@ class _OverviewReadings {
         padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Icon(spec.icon, size: 16, color: palette.accent),
+            Icon(source == Reading.shield ? _shieldIcon(frame) : spec.icon,
+                size: 16, color: palette.accent),
             const SizedBox(width: 5),
             Expanded(
                 child: FittedBox(
@@ -159,7 +160,7 @@ class _OverviewReadings {
         : _PersonalPanel(palette, person!, timeline, performance);
     final system = f?.systems == null
         ? null
-        : _SystemPanel(palette, f!.systems!, controls: controls);
+        : _SystemPanel(palette, f!, controls: controls);
     // Variable-length lists scroll inside their reserved space. Neighboring
     // controls keep their positions even as equipment or event counts change.
     Widget? scroll(Widget? child) => child == null
