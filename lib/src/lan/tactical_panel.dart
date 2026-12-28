@@ -9,7 +9,7 @@ class _TacticalPanel extends StatelessWidget {
 
   static const _lampGap = 4.0;
 
-  Widget _signals() {
+  Widget _signals({double lampHeight = 44}) {
     final data = frame.tactical;
     return _Panel(
         child: Column(children: [
@@ -25,7 +25,9 @@ class _TacticalPanel extends StatelessWidget {
         if (row > 0) const SizedBox(height: _lampGap),
         Row(children: [
           for (final lamp in Indicator.values.skip(row).take(5))
-            Expanded(child: _lamp(lamp, data.signals[lamp] ?? Signal.unknown)),
+            Expanded(
+                child: _lamp(
+                    lamp, data.signals[lamp] ?? Signal.unknown, lampHeight)),
         ]),
       ],
     ]));
@@ -48,27 +50,31 @@ class _TacticalPanel extends StatelessWidget {
     final data = frame.tactical;
     final tall = MediaQuery.sizeOf(context).height >= 780;
     const gap = SizedBox(height: 9);
-    return Column(children: [
-      _SourceCard(OverviewCard.signals, _signals()),
-      Expanded(
-          child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: 9),
-        clipBehavior: Clip.hardEdge,
-        child:
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _SourceCard(
-              OverviewCard.countermeasures, _countermeasures(data, tall)),
+    return LayoutBuilder(builder: (context, constraints) {
+      // The header, safe areas and telemetry hint already consume window space.
+      final height = constraints.maxHeight;
+      final pinSignals = height >= 180;
+      final signals = _SourceCard(
+          OverviewCard.signals, _signals(lampHeight: height < 240 ? 32 : 44));
+      final cards = SingleChildScrollView(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (!pinSignals) signals,
+        gap,
+        _SourceCard(OverviewCard.countermeasures, _countermeasures(data, tall)),
+        gap,
+        _SourceCard(OverviewCard.weapons, _Weapons(data, tall)),
+        gap,
+        _SourceCard(OverviewCard.defense, _Defense(frame, history, tall)),
+        if (data.settings.isNotEmpty || data.turretNightVision != null) ...[
           gap,
-          _SourceCard(OverviewCard.weapons, _Weapons(data, tall)),
-          gap,
-          _SourceCard(OverviewCard.defense, _Defense(frame, history, tall)),
-          if (data.settings.isNotEmpty || data.turretNightVision != null) ...[
-            gap,
-            _SourceCard(OverviewCard.settings, _WeaponSettings(data, controls))
-          ],
-        ]),
-      )),
-    ]);
+          _SourceCard(OverviewCard.settings, _WeaponSettings(data, controls))
+        ],
+        gap,
+      ]));
+      if (!pinSignals) return cards;
+      return Column(children: [signals, Expanded(child: cards)]);
+    });
   }
 
   IconData _alertIcon(Indicator lamp) => switch (lamp) {
@@ -84,7 +90,7 @@ class _TacticalPanel extends StatelessWidget {
         Indicator.quantum => Scmdi.quantumDriveAlert,
       };
 
-  Widget _lamp(Indicator lamp, Signal state) {
+  Widget _lamp(Indicator lamp, Signal state, double height) {
     final (fg, bg) = switch (state) {
       Signal.major => (Colors.white, palette.alert),
       Signal.minor => (palette.warning, palette.warningSurface),
@@ -95,7 +101,7 @@ class _TacticalPanel extends StatelessWidget {
         triggerMode: TooltipTriggerMode.tap,
         message: '${lamp.label} · ${state.label}',
         child: Container(
-          height: 44,
+          height: height,
           margin: const EdgeInsets.symmetric(horizontal: _lampGap / 2),
           alignment: Alignment.center,
           decoration:

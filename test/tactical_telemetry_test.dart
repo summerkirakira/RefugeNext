@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refuge_next/src/lan/flight_page.dart';
 import 'package:refuge_next/src/lan/flight_telemetry.dart';
+import 'package:refuge_next/src/lan/game_page.dart' show TelemetryGuide;
 import 'package:refuge_next/src/lan/game_telemetry.dart';
 import 'package:refuge_next/src/lan/sc/telemetry.pb.dart';
 import 'package:refuge_next/src/lan/tactical_telemetry.dart';
@@ -186,6 +187,60 @@ void main() {
     await tester.pump();
     expect(tester.widget<LineChart>(find.byType(LineChart)).data.maxX, 300);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('tactical cards scroll together when the stale hint limits space',
+      (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    const insets = FakeViewPadding(top: 12, bottom: 24);
+    tester.view.padding = insets;
+    tester.view.viewPadding = insets;
+    final live = GameFlight.decode(TelemetryStreamResponse(
+        weapons: WeaponsFrame(
+            settings: WeaponsSettings(),
+            weapons: [WeaponState(name: first)])))!;
+    final history = FlightHistory();
+    Future<void> render(Size size, {bool stale = false}) async {
+      tester.view.physicalSize = size;
+      await tester.pumpWidget(MaterialApp(
+          home: FlightPage(
+              live: live,
+              history: history,
+              stale: stale,
+              staleHint: TelemetryGuide.reminder)));
+      expect(tester.takeException(), isNull);
+    }
+
+    final title = find.text('战术监测');
+    final lamp = find.byTooltip('导弹 · 无读数');
+    const landscape = Size(640, 320);
+    await render(landscape, stale: true);
+    expect(find.text(TelemetryGuide.reminder), findsOneWidget);
+    expect(tester.getSize(lamp).height, 32);
+    for (final label in ['诱饵弹', '舰载武器', '护盾变化', '武器设置', '放大武器界面']) {
+      await tester.ensureVisible(find.text(label));
+      await tester.pumpAndSettle();
+      expect(find.text(label).hitTestable(), findsOneWidget);
+    }
+    expect(title.hitTestable(), findsNothing);
+
+    await render(landscape);
+    expect(tester.getSize(lamp).height, 32);
+    await tester.ensureVisible(find.text('武器设置'));
+    await tester.pumpAndSettle();
+    expect(title.hitTestable(), findsOneWidget);
+    expect(find.text('武器设置').hitTestable(), findsOneWidget);
+
+    for (final size in const [
+      Size(393, 800),
+      Size(720, 800),
+      Size(1280, 720)
+    ]) {
+      await render(size);
+      expect(tester.getSize(lamp).height, 44);
+      expect(title.hitTestable(), findsOneWidget);
+    }
   });
 
   testWidgets(
